@@ -34,6 +34,8 @@ import java.util.Set;
 public final class GuideManager {
 
     private static final String GUIDE_FILE_NAME = "guide.json";
+    /** A plain-text walkthrough instead (or as well), shown by {@link TextGuideDialog}. */
+    private static final String TEXT_GUIDE_FILE_NAME = "guide.txt";
     private static final String PROGRESS_PREFS_FILE = "vnds_guide_progress";
     /** Sentinel expanded-section key for the top-level "Save Slots" section (routes use their own
      * id instead, which can never collide with this since real ids come straight from the JSON). */
@@ -188,7 +190,54 @@ public final class GuideManager {
     }
 
     public static boolean hasGuide(Context context, String key) {
+        return guideFile(context, key).exists() || hasTextGuide(context, key);
+    }
+
+    /** Whether there's a structured (JSON) guide, shown as the route checklist. */
+    public static boolean hasJsonGuide(Context context, String key) {
         return guideFile(context, key).exists();
+    }
+
+    private static File textGuideFile(Context context, String key) {
+        return new File(guideDir(context, key), TEXT_GUIDE_FILE_NAME);
+    }
+
+    public static boolean hasTextGuide(Context context, String key) {
+        return textGuideFile(context, key).exists();
+    }
+
+    /** The plain-text guide (UTF-8, or Latin-1 / Windows-1252 if it isn't valid UTF-8), or null. */
+    public static String loadTextGuide(Context context, String key) {
+        File file = textGuideFile(context, key);
+        if (!file.isFile()) {
+            return null;
+        }
+        try (InputStream in = new java.io.FileInputStream(file)) {
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] chunk = new byte[8192];
+            int read;
+            while ((read = in.read(chunk)) != -1) {
+                buffer.write(chunk, 0, read);
+            }
+            byte[] bytes = buffer.toByteArray();
+            java.nio.charset.CharsetDecoder utf8 = StandardCharsets.UTF_8.newDecoder();
+            try {
+                return utf8.decode(java.nio.ByteBuffer.wrap(bytes)).toString().replace("\r", "").replace("\t", "    ");
+            } catch (java.nio.charset.CharacterCodingException e) {
+                return new String(bytes, java.nio.charset.Charset.forName("windows-1252")).replace("\r", "").replace("\t", "    ");
+            }
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** Where the text guide was left: a character offset. */
+    public static int getTextPosition(Context context, String vnKey) {
+        return progressPrefs(context).getInt(vnKey + UI_SCROLL_KEY_SUFFIX + "_text", 0);
+    }
+
+    public static void setTextPosition(Context context, String vnKey, int offset) {
+        progressPrefs(context).edit().putInt(vnKey + UI_SCROLL_KEY_SUFFIX + "_text", offset).apply();
     }
 
     /** Deletes the imported guide file and all its checked-off progress + remembered UI state
@@ -198,6 +247,7 @@ public final class GuideManager {
      * {@link StandaloneGuideManager#deleteEntry} to remove the whole entry instead. */
     public static void deleteGuide(Context context, String key) {
         guideFile(context, key).delete();
+        textGuideFile(context, key).delete();
         clearProgress(context, key);
     }
 
@@ -234,6 +284,30 @@ public final class GuideManager {
                 throw new IOException("Could not open the picked file");
             }
             text = readAll(in);
+        }
+        String trimmed = text.trim();
+        if (!trimmed.startsWith("{")) {
+            // not JSON: a plain-text walkthrough (e.g. a GameFAQs .txt), kept as guide.txt
+            if (trimmed.isEmpty()) {
+                throw new IOException("The picked file is empty");
+            }
+            File dest = textGuideFile(context, vnKey);
+            File dir = dest.getParentFile();
+            if (dir != null) {
+                dir.mkdirs();
+            }
+            try (InputStream in = context.getContentResolver().openInputStream(uri);
+                 OutputStream out = new FileOutputStream(dest)) {
+                if (in == null) {
+                    throw new IOException("Could not open the picked file");
+                }
+                byte[] chunk = new byte[8192];
+                int read;
+                while ((read = in.read(chunk)) != -1) {
+                    out.write(chunk, 0, read);   // byte for byte: loadTextGuide picks the encoding
+                }
+            }
+            return;
         }
         JSONObject root = new JSONObject(text); // throws JSONException if not valid JSON
         if (!root.has("routes")) {

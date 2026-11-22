@@ -207,6 +207,11 @@ they behave the same and **their saves are the same files**:
   merged both ways; replaced files keep a `.bak` copy here and on the server. The 3DS and
   Wii U versions sync with the same server, so you can continue on any of them.
 
+Guides: besides the structured JSON guides below, **Import guide…** also accepts a plain-text
+walkthrough (e.g. the `games/<name>.txt` a 3DVN game uses on the consoles). It opens from the
+reader's Guide button and the library row menu, in monospace with page buttons, and reopens where
+you left off.
+
 Audio: Ogg Vorbis and plain WAV play; MS-ADPCM WAV (the Ever17 PC archive's original audio) is
 not supported by Android's player yet, so use the Ogg audio of the 3DS archive for such games.
 

@@ -33,6 +33,10 @@ public final class GuideDialog {
     }
 
     public static void show(Context context, String vnKey, String fallbackTitle, Runnable onDismiss) {
+        if (!GuideManager.hasJsonGuide(context, vnKey) && GuideManager.hasTextGuide(context, vnKey)) {
+            TextGuideDialog.show(context, vnKey, fallbackTitle, onDismiss);   // a plain-text walkthrough
+            return;
+        }
         GuideManager.Guide guide = GuideManager.loadGuide(context, vnKey);
         // Mutated in place by each section's expand/collapse toggle below, so it always reflects
         // the live tree shape when the dialog is dismissed -- no separate "gather state" pass.
