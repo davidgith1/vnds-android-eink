@@ -318,7 +318,14 @@ public class MainActivity extends AppCompatActivity implements LibraryAdapter.Li
     @Override
     public void onVnMenuClick(VnEntry entry) {
         String vnKey = entry.localDir.getName();
-        VnRowMenuDialog.show(this, entry.title, GuideManager.hasGuide(this, vnKey), new VnRowMenuDialog.Listener() {
+        VnRowMenuDialog.show(this, entry.title, GuideManager.hasGuide(this, vnKey),
+                entry.engineType == VnEntry.EngineType.VN3D, new VnRowMenuDialog.Listener() {
+            @Override
+            public void onSyncSaves() {
+                SyncSavesDialog.show(MainActivity.this, vnKey,
+                        () -> VnImporter.loadLocalLibrary(MainActivity.this, refreshCallback));
+            }
+
             @Override
             public void onEditTitle() {
                 EditTitleDialog.show(MainActivity.this, entry.title, newTitle -> {

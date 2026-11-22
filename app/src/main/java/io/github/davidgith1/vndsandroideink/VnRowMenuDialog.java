@@ -25,6 +25,10 @@ public final class VnRowMenuDialog {
         void onImportGuide();
         void onViewGuide();
         void onDeleteGuide();
+
+        /** 3DVN games only (see {@link #show}'s {@code canSync}). */
+        default void onSyncSaves() {
+        }
     }
 
     private VnRowMenuDialog() {
@@ -33,6 +37,10 @@ public final class VnRowMenuDialog {
     /** @param hasGuide whether a completion guide is already imported for this VN -- "View guide"
      *                  is only shown when there's one to view. */
     public static void show(Context context, String title, boolean hasGuide, Listener listener) {
+        show(context, title, hasGuide, false, listener);
+    }
+
+    public static void show(Context context, String title, boolean hasGuide, boolean canSync, Listener listener) {
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setBackgroundResource(R.drawable.bg_menu_panel);
@@ -51,6 +59,13 @@ public final class VnRowMenuDialog {
 
         Dialog dialog = new Dialog(context, R.style.Theme_VNDSAndroidEink_FlatDialog);
 
+        if (canSync) {
+            addDivider(context, content);
+            addRow(context, content, R.string.sync_saves, () -> {
+                dialog.dismiss();
+                listener.onSyncSaves();
+            });
+        }
         addDivider(context, content);
         addRow(context, content, R.string.edit_title, () -> {
             dialog.dismiss();

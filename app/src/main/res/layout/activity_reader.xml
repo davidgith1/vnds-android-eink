@@ -308,6 +308,24 @@
             android:textSize="16sp" />
 
         <View
+            android:id="@+id/menuSyncDivider"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/eink_divider"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/menuSync"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_library_item"
+            android:padding="16dp"
+            android:text="@string/sync_saves"
+            android:textColor="@color/eink_text"
+            android:textSize="16sp"
+            android:visibility="gone" />
+
+        <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:background="@color/eink_divider" />

@@ -189,6 +189,27 @@ on what a given novel relies on, you may see things like unparsed script syntax 
 dialogue, a scene or menu that doesn't advance, or missing effects. If you run into one of these
 with a specific novel, please open an issue with enough detail to reproduce it.
 
+## 3DVN games
+
+Games made for [3DVN-wiiu](https://github.com/davidgith1/3DVN-wiiu) (3DS, Wii U, PC) play here
+too, with 3DVN's own script VM compiled in (`app/src/main/cpp`, copied from 3DVN-wiiu), so
+they behave the same and **their saves are the same files**:
+
+- **Import** a game folder with `main.3vs`, or a `.3vp` archive (e.g. `g-senjou-no-maou.3vp`).
+  Keep its name: saves are named after it (`g-senjou-no-maou_1.3vsav`).
+- **Pictures:** the scene is the game's own background size; when a game has `hd/` pictures
+  (the PC / Wii U archives) they are used for sharper art. No fades or screen effects on e-ink.
+- **Saves:** 15 slots, as on the consoles, in the app's `files/3dvn/saves/`.
+- **Sync saves** (reader menu, or a library row's menu): enter the address of a game-sync server
+  on your network ([sync-server/](https://github.com/davidgith1/3DVN-wiiu/tree/main/sync-server),
+  a small Docker container) and Check. Each slot shows as newer here / newer on the server /
+  only on one side; choose **Pull**, **Push** or **Newest of each**. Endings and unlocks are
+  merged both ways; replaced files keep a `.bak` copy here and on the server. The 3DS and
+  Wii U versions sync with the same server, so you can continue on any of them.
+
+Audio: Ogg Vorbis and plain WAV play; MS-ADPCM WAV (the Ever17 PC archive's original audio) is
+not supported by Android's player yet, so use the Ogg audio of the 3DS archive for such games.
+
 ## Completion guides
 
 A completion guide is a plain JSON file describing a VN's routes, the choices along each one, and

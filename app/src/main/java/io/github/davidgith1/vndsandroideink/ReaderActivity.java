@@ -322,6 +322,18 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
             menu.close();
             openLoadDialog();
         });
+        if (vn3dActive) {   // 3DVN saves can be synced with the 3DS / Wii U versions
+            findViewById(R.id.menuSync).setVisibility(View.VISIBLE);
+            findViewById(R.id.menuSyncDivider).setVisibility(View.VISIBLE);
+            findViewById(R.id.menuSync).setOnClickListener(v -> {
+                menu.close();
+                if (canResumeNow()) {
+                    saveToSlot(SaveManager.SLOT_RESUME);
+                }
+                SyncSavesDialog.show(this, vnKey(), null);
+                closeOverlay();
+            });
+        }
         findViewById(R.id.menuAdvanceToChoice).setOnClickListener(v -> {
             menu.close();
             advanceToNextChoice();

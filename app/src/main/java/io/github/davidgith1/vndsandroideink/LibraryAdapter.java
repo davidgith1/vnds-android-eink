@@ -53,10 +53,13 @@ public class LibraryAdapter extends RecyclerView.Adapter<LibraryAdapter.VnVH> {
         VnEntry entry = entries.get(position);
         holder.title.setText(buildTitleText(entry));
         boolean isVnds = entry.engineType == VnEntry.EngineType.VNDS;
+        boolean is3d = entry.engineType == VnEntry.EngineType.VN3D;
         holder.engineLabel.setVisibility(View.VISIBLE);
-        holder.engineLabel.setText(isVnds ? R.string.engine_row_label_vnds : R.string.engine_row_label_nscripter);
+        holder.engineLabel.setText(is3d ? R.string.engine_row_label_3dvn
+                : isVnds ? R.string.engine_row_label_vnds : R.string.engine_row_label_nscripter);
         holder.engineLabel.setContentDescription(holder.itemView.getContext()
-                .getString(isVnds ? R.string.engine_label_vnds : R.string.engine_label_nscripter));
+                .getString(is3d ? R.string.engine_label_3dvn
+                        : isVnds ? R.string.engine_label_vnds : R.string.engine_label_nscripter));
         if (entry.icon != null) {
             holder.icon.setImageBitmap(BitmapFactory.decodeFile(entry.icon.getAbsolutePath()));
         } else {
