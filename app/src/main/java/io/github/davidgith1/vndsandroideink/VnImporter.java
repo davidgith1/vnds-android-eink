@@ -165,7 +165,9 @@ public final class VnImporter {
                     File icon = new File(dir, "icon.png");
                     String vnKey = dir.getName();
                     VnEntry.EngineType engineType = readEngineMarker(dir);
-                    boolean hasResume = engineType == VnEntry.EngineType.NSCRIPTER
+                    boolean hasResume = engineType == VnEntry.EngineType.VN3D
+                            ? io.github.davidgith1.vndsandroideink.vn3d.Vn3dSaves.hasResume(context, vnKey)
+                            : engineType == VnEntry.EngineType.NSCRIPTER
                             ? NsSaveManager.hasResume(context, vnKey)
                             : SaveManager.hasResume(context, vnKey);
                     String title = vnKey;
@@ -179,6 +181,12 @@ public final class VnImporter {
                             title = info.title;
                         }
                         subtitle = info.subtitle;
+                    }
+                    if (engineType == VnEntry.EngineType.VN3D) {
+                        String declared = parseKeyValueLine(new File(dir, "game.3vc"), "title");
+                        if (declared != null) {
+                            title = declared;
+                        }
                     }
                     String displayTitle = readTitle(dir, title);
                     String override = TitleOverrideManager.load(context, vnKey);
@@ -271,7 +279,9 @@ public final class VnImporter {
         DocumentFile scriptZip = folder.findFile("script.zip");
         boolean hasScript = (scriptDir != null && scriptDir.isDirectory()) || scriptZip != null;
         VnEntry.EngineType engineType;
-        if (imgIni != null && hasScript) {
+        if (folder.findFile("main.3vs") != null) {
+            engineType = VnEntry.EngineType.VN3D;   // a 3DVN game folder
+        } else if (imgIni != null && hasScript) {
             engineType = VnEntry.EngineType.VNDS;
         } else if (looksLikeNScripterFolder(folder)) {
             engineType = VnEntry.EngineType.NSCRIPTER;
@@ -330,8 +340,13 @@ public final class VnImporter {
 
             List<String> entryNames = sevenZip ? listSevenZEntryNames(tempArchive) : listZipEntryNames(tempArchive);
             String rootPrefix = findImgIniPrefix(entryNames);
+            String vn3dPrefix = findFilePrefix(entryNames, "main.3vs");
             VnEntry.EngineType engineType;
-            if (rootPrefix != null && hasScriptUnderPrefix(entryNames, rootPrefix)) {
+            if (vn3dPrefix != null) {
+                // a 3DVN game: a folder or a .3vp archive (an uncompressed zip) with main.3vs
+                rootPrefix = vn3dPrefix;
+                engineType = VnEntry.EngineType.VN3D;
+            } else if (rootPrefix != null && hasScriptUnderPrefix(entryNames, rootPrefix)) {
                 engineType = VnEntry.EngineType.VNDS;
             } else {
                 rootPrefix = findNScriptPrefix(entryNames);
@@ -535,6 +550,24 @@ public final class VnImporter {
         return null;
     }
 
+    /** The prefix (possibly empty) a file named {@code filename} sits directly under, or null. */
+    private static String findFilePrefix(List<String> entryNames, String filename) {
+        String best = null;
+        for (String name : entryNames) {
+            if (name.endsWith("/")) {
+                continue;
+            }
+            int slash = name.lastIndexOf('/');
+            if ((slash < 0 ? name : name.substring(slash + 1)).equals(filename)) {
+                String prefix = slash < 0 ? "" : name.substring(0, slash + 1);
+                if (best == null || prefix.length() < best.length()) {
+                    best = prefix;   // the outermost one (chapters may have their own folders)
+                }
+            }
+        }
+        return best;
+    }
+
     /** Same recognition rule as {@link #importSingleVnFolder}: img.ini alone isn't enough, there
      * also has to be a script/ folder or a script.zip sitting right beside it. */
     private static boolean hasScriptUnderPrefix(List<String> entryNames, String prefix) {
@@ -727,9 +760,30 @@ public final class VnImporter {
         return "imported_vn";
     }
 
+    /** The value of a "key value" line (3DVN's game.3vc), or null. */
+    private static String parseKeyValueLine(File file, String key) {
+        if (!file.isFile()) {
+            return null;
+        }
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(
+                new FileInputStream(file), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                line = line.trim();
+                if (line.startsWith(key + " ")) {
+                    String value = line.substring(key.length()).trim();
+                    return value.isEmpty() ? null : value;
+                }
+            }
+        } catch (IOException e) {
+            // no title then
+        }
+        return null;
+    }
+
     private static String stripArchiveExtension(String name) {
         String lower = name.toLowerCase();
-        if (lower.endsWith(".zip") || lower.endsWith(".7z")) {
+        if (lower.endsWith(".zip") || lower.endsWith(".7z") || lower.endsWith(".3vp")) {
             return name.substring(0, lower.lastIndexOf('.'));
         }
         return name;

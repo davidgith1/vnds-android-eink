@@ -34,6 +34,8 @@ import io.github.davidgith1.vndsandroideink.engine.VnEngine;
 import io.github.davidgith1.vndsandroideink.nscripter.NsResolution;
 import io.github.davidgith1.vndsandroideink.nscripter.NsSaveManager;
 import io.github.davidgith1.vndsandroideink.nscripter.NsScriptEngine;
+import io.github.davidgith1.vndsandroideink.vn3d.Vn3dEngine;
+import io.github.davidgith1.vndsandroideink.vn3d.Vn3dSaves;
 import io.github.davidgith1.vndsandroideink.nscripter.NsScriptSource;
 import io.github.davidgith1.vndsandroideink.vnds.ScriptEngine;
 
@@ -44,7 +46,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-public class ReaderActivity extends AppCompatActivity implements VnEngine.Listener {
+public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3dListener {
 
     public static final String EXTRA_VN_DIR = "vn_dir";
     public static final String EXTRA_VN_TITLE = "vn_title";
@@ -82,6 +84,9 @@ public class ReaderActivity extends AppCompatActivity implements VnEngine.Listen
      * the sprite bookkeeping split ({@link #sprites} vs {@link #nsSprites}) and every save/load
      * path. */
     private boolean nsEngineActive = false;
+    /** A 3DVN game (main.3vs), played by {@link Vn3dEngine}: layered sprites like NScripter,
+     * saves are 3DVN's own .3vsav files (shared with the 3DS / Wii U / PC versions). */
+    private boolean vn3dActive = false;
 
     private boolean einkMode;
     private boolean muteAudio;
@@ -206,7 +211,9 @@ public class ReaderActivity extends AppCompatActivity implements VnEngine.Listen
 
         String dirPath = getIntent().getStringExtra(EXTRA_VN_DIR);
         vnDir = new File(dirPath);
-        nsEngineActive = decideEngineType();
+        vn3dActive = VnEntry.EngineType.VN3D.name().equals(getIntent().getStringExtra(EXTRA_VN_ENGINE))
+                || (getIntent().getStringExtra(EXTRA_VN_ENGINE) == null && new File(vnDir, "main.3vs").isFile());
+        nsEngineActive = !vn3dActive && decideEngineType();
         novelFont = loadNovelFont();
         hasGuide = GuideManager.hasGuide(this, vnKey());
 
@@ -433,6 +440,23 @@ public class ReaderActivity extends AppCompatActivity implements VnEngine.Listen
      * requested save slot (see {@link #EXTRA_LOAD_SLOT}); which engine is {@link #nsEngineActive},
      * already decided by {@link #decideEngineType()} back in {@code onCreate()}. */
     private void initEngine() {
+        if (vn3dActive) {
+            try {
+                engine = new Vn3dEngine(vnDir, Vn3dSaves.savesDir(this), vnKey(), this);
+            } catch (RuntimeException e) {
+                Toast.makeText(this, getString(R.string.load_failed) + ": " + e.getMessage(), Toast.LENGTH_LONG).show();
+                NoAnimTransition.finish(this);
+                return;
+            }
+            engine.setDelaysEnabled(computeDelaysEnabled());
+            int slot = getIntent().getIntExtra(EXTRA_LOAD_SLOT, -1);
+            if (slot >= 0 && Vn3dSaves.slotFile(this, vnKey(), slot).isFile()) {
+                loadFromSlot(slot);
+            } else {
+                engine.start();
+            }
+            return;
+        }
         if (nsEngineActive) {
             engine = new NsScriptEngine(vnDir, this, new java.util.HashMap<>());
             engine.setDelaysEnabled(computeDelaysEnabled());
@@ -470,7 +494,11 @@ public class ReaderActivity extends AppCompatActivity implements VnEngine.Listen
      */
     private void applySceneAspect() {
         int w, h;
-        if (nsEngineActive) {
+        if (vn3dActive) {
+            int[] size = Vn3dEngine.canvasSize(vnDir);
+            w = size[0];
+            h = size[1];
+        } else if (nsEngineActive) {
             NsResolution res = NsScriptSource.peekResolution(vnDir);
             w = res.width;
             h = res.height;
@@ -1019,7 +1047,7 @@ public class ReaderActivity extends AppCompatActivity implements VnEngine.Listen
             // "bg" clears only its left/center/right character-portrait layers, and does so
             // explicitly via onSpriteCleared -- see
             // NsCommandDispatcher's "bg" handler -- rather than this callback clearing anything itself.
-            if (!nsEngineActive) {
+            if (!nsEngineActive && !vn3dActive) {   // 3DVN scripts hide sprites themselves
                 clearSprites();
             }
             String path = imageFile != null ? imageFile.getAbsolutePath() : null;
@@ -1066,6 +1094,25 @@ public class ReaderActivity extends AppCompatActivity implements VnEngine.Listen
         });
     }
 
+    /** 3DVN: like a numbered-layer {@link #onSprite}, with a picture {@code density} times its
+     * size in the scene (its hd/ version). */
+    @Override
+    public void onSpriteScaled(int layer, int x, int y, File imageFile, float density) {
+        runOnUiThread(() -> {
+            String path = imageFile.getAbsolutePath();
+            Bitmap bmp = loadBitmap(path, VnEngine.SpriteTransparency.OPAQUE, 1);
+            ImageView iv = newSpriteView();
+            positionSprite(iv, bmp, x, y, density);
+            showImage(iv, bmp);
+            SpriteInstance existing = nsSprites.remove(layer);
+            if (existing != null) {
+                spriteLayer.removeView(existing.view);
+            }
+            spriteLayer.addView(iv);
+            nsSprites.put(layer, new SpriteInstance(x, y, path, iv, VnEngine.SpriteTransparency.OPAQUE, 1));
+        });
+    }
+
     @Override
     public void onSpriteCleared(int layer) {
         // VNDS never calls this -- its sprites are only ever cleared in bulk, via onBackground.
@@ -1096,8 +1143,12 @@ public class ReaderActivity extends AppCompatActivity implements VnEngine.Listen
      * positions; see {@code VnEngine.Listener}'s doc), resolves it against the decoded image's own
      * size and the scene's virtual canvas size first. */
     private void positionSprite(ImageView iv, Bitmap bmp, int x, int y) {
-        int bmpWidth = bmp != null ? bmp.getWidth() : 0;
-        int bmpHeight = bmp != null ? bmp.getHeight() : 0;
+        positionSprite(iv, bmp, x, y, 1f);
+    }
+
+    private void positionSprite(ImageView iv, Bitmap bmp, int x, int y, float density) {
+        int bmpWidth = bmp != null ? Math.round(bmp.getWidth() / density) : 0;
+        int bmpHeight = bmp != null ? Math.round(bmp.getHeight() / density) : 0;
         int resolvedX = resolveAutoPositionX(x, bmpWidth);
         int resolvedY = resolveAutoPositionY(y, bmpHeight);
         int w = bmp != null ? Math.round(bmpWidth * sceneScale) : ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -1200,6 +1251,9 @@ public class ReaderActivity extends AppCompatActivity implements VnEngine.Listen
             pauseAutoAdvance();
             finished = true;
             SaveManager.clearResume(this, vnKey()); // resuming a finished story doesn't mean anything
+            if (vn3dActive) {
+                Vn3dSaves.clearResume(this, vnKey());
+            }
             autoButton.setVisibility(View.GONE);
             textLogButton.setVisibility(View.GONE);
             advanceToChoiceButton.setVisibility(View.GONE); // nothing left to advance to
@@ -1685,6 +1739,9 @@ public class ReaderActivity extends AppCompatActivity implements VnEngine.Listen
     }
 
     private List<SaveManager.SlotInfo> listSlots() {
+        if (vn3dActive) {
+            return Vn3dSaves.listSlots(this, vnKey());
+        }
         return nsEngineActive ? NsSaveManager.listSlots(this, vnKey()) : SaveManager.listSlots(this, vnKey());
     }
 
@@ -1758,6 +1815,16 @@ public class ReaderActivity extends AppCompatActivity implements VnEngine.Listen
             saved.add(new SaveManager.SavedLine(line.text, line.bold));
         }
         boolean atChoice = engine.getState() == VnEngine.State.WAITING_CHOICE;
+        if (vn3dActive) {
+            String preview = (lastSpeaker.isEmpty() ? "" : lastSpeaker + ": ")
+                    + (bodyLines.isEmpty() ? "" : bodyLines.get(bodyLines.size() - 1).text);
+            String problem = ((Vn3dEngine) engine).save(Vn3dSaves.slotFile(this, vnKey(), slot),
+                    preview.length() > 70 ? preview.substring(0, 70) : preview);
+            if (problem != null && slot != SaveManager.SLOT_RESUME) {
+                Toast.makeText(this, problem, Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
         if (nsEngineActive) {
             List<NsSaveManager.NsSpriteEntry> spriteEntries = new ArrayList<>();
             for (Map.Entry<Integer, SpriteInstance> e : nsSprites.entrySet()) {
@@ -1780,6 +1847,20 @@ public class ReaderActivity extends AppCompatActivity implements VnEngine.Listen
     }
 
     private void loadFromSlot(int slot) {
+        if (vn3dActive) {
+            resetVisualStateForLoad();
+            bodyLines.clear();
+            String problem = ((Vn3dEngine) engine).load(Vn3dSaves.slotFile(this, vnKey(), slot));
+            if (problem != null) {
+                Toast.makeText(this, getString(R.string.load_failed) + ": " + problem, Toast.LENGTH_LONG).show();
+                if (engine.getState() == VnEngine.State.RUNNING) {
+                    engine.start();
+                }
+                return;
+            }
+            scheduleAutoAdvance();
+            return;
+        }
         if (nsEngineActive) {
             loadNsSlot(slot);
             return;
@@ -1959,6 +2040,9 @@ public class ReaderActivity extends AppCompatActivity implements VnEngine.Listen
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (engine instanceof Vn3dEngine) {
+            ((Vn3dEngine) engine).close();
+        }
         typeHandler.removeCallbacksAndMessages(null);
         if (musicPlayer != null) {
             musicPlayer.release();

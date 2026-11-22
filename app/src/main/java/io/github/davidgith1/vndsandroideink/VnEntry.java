@@ -9,7 +9,7 @@ public class VnEntry {
      * VnImporter}'s detection predicates), and persisted alongside the local copy (a small
      * ".engine" marker file next to ".imported") so re-scanning an already-imported folder never
      * needs to re-run detection against files that may have since been extracted/rearranged. */
-    public enum EngineType { VNDS, NSCRIPTER }
+    public enum EngineType { VNDS, NSCRIPTER, VN3D }
 
     public final String title;
     /** A pack's own self-reported secondary text -- currently only NScripter's "versionstr" (see

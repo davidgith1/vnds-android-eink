@@ -37,6 +37,15 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // 3DVN games: the 3DVN script VM and save format in C (src/main/cpp), so saves are the
+    // same files the 3DS / Wii U / PC versions use.
+    ndkVersion = "29.0.14206865"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+        }
+    }
+
     // "full" bundles Onyx's proprietary onyxsdk-device (Boox hardware fast-refresh support) --
     // see EinkRefreshManager's flavor-specific implementations under src/full and src/free. "free"
     // has no proprietary dependencies at all, for distribution through F-Droid; it's functionally

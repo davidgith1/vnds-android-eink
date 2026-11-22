@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.DividerItemDecoration;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import io.github.davidgith1.vndsandroideink.vn3d.Vn3dSaves;
 import io.github.davidgith1.vndsandroideink.nscripter.NsSaveManager;
 
 import org.json.JSONException;
@@ -234,8 +235,11 @@ public class MainActivity extends AppCompatActivity implements LibraryAdapter.Li
     public void onVnClick(VnEntry entry) {
         String vnKey = entry.localDir.getName();
         boolean isNs = entry.engineType == VnEntry.EngineType.NSCRIPTER;
-        boolean hasResume = isNs ? NsSaveManager.hasResume(this, vnKey) : SaveManager.hasResume(this, vnKey);
-        List<SaveManager.SlotInfo> slots = isNs ? NsSaveManager.listSlots(this, vnKey) : SaveManager.listSlots(this, vnKey);
+        boolean is3d = entry.engineType == VnEntry.EngineType.VN3D;
+        boolean hasResume = is3d ? Vn3dSaves.hasResume(this, vnKey)
+                : isNs ? NsSaveManager.hasResume(this, vnKey) : SaveManager.hasResume(this, vnKey);
+        List<SaveManager.SlotInfo> slots = is3d ? Vn3dSaves.listSlots(this, vnKey)
+                : isNs ? NsSaveManager.listSlots(this, vnKey) : SaveManager.listSlots(this, vnKey);
         boolean hasSaves = false;
         for (SaveManager.SlotInfo slot : slots) {
             if (slot.occupied) {
@@ -265,7 +269,8 @@ public class MainActivity extends AppCompatActivity implements LibraryAdapter.Li
                 // useful the way it is from the library, where it's the alternative to "Resume").
                 List<SaveManager.SlotInfo> withResume = new ArrayList<>();
                 if (hasResume) {
-                    withResume.add(isNs ? NsSaveManager.resumeSlotInfo(MainActivity.this, vnKey)
+                    withResume.add(is3d ? Vn3dSaves.resumeSlotInfo(MainActivity.this, vnKey)
+                            : isNs ? NsSaveManager.resumeSlotInfo(MainActivity.this, vnKey)
                             : SaveManager.resumeSlotInfo(MainActivity.this, vnKey));
                 }
                 withResume.addAll(slots);
