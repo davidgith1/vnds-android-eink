@@ -51,6 +51,10 @@ public final class Vn3dNative {
     /** @return when a save was made (seconds), 0 if the bytes are not a save; preview in out[0]. */
     public static native long peek(byte[] header, String[] previewOut);
 
+    /** A sound file (Ogg Vorbis, or WAV incl. MS-ADPCM) decoded to interleaved 16-bit PCM, with
+     * {rate, channels} in info[0..1]; null if it can't be decoded. */
+    public static native short[] decode(String path, int[] info);
+
     /** A save in the shared format every 3DVN version reads (older Wii U saves converted). */
     public static native byte[] portable(byte[] data);
 }

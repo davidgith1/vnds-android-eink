@@ -170,6 +170,9 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
 
     private MediaPlayer musicPlayer;
     private MediaPlayer sfxPlayer;
+    /** 3DVN games: voices and sound effects through one long-lived AudioTrack instead of a new
+     * MediaPlayer per line (which made the music stutter on each voice line). */
+    private io.github.davidgith1.vndsandroideink.vn3d.PcmSoundPlayer pcmSound;
     private int sfxRepeatsRemaining;
     /** Tracks which players an overlay (text log, menu, settings, save/load) paused, so resuming
      * doesn't restart something that was already stopped/changed while the overlay was open. */
@@ -607,6 +610,9 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
             sfxPlayer.pause();
             sfxPausedForOverlay = true;
         }
+        if (pcmSound != null) {
+            pcmSound.pause();
+        }
         if (pendingDelayRunnable != null) {
             typeHandler.removeCallbacks(pendingDelayRunnable);
             pendingDelayRunnable = null;
@@ -622,6 +628,9 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
         musicPausedForOverlay = false;
         if (sfxPausedForOverlay && sfxPlayer != null && !sfxPlayer.isPlaying()) {
             sfxPlayer.start();
+        }
+        if (pcmSound != null) {
+            pcmSound.resume();
         }
         sfxPausedForOverlay = false;
         if (delayRemainingMsAtPause >= 0) {
@@ -678,6 +687,9 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
     /** How much longer the currently-playing sound effect (if any) has left, so Auto-advance
      * doesn't cut it short. Never waits on an infinite loop. */
     private long sfxRemainingMs() {
+        if (pcmSound != null) {
+            return pcmSound.remainingMs();
+        }
         if (sfxPlayer == null) {
             return 0;
         }
@@ -768,6 +780,9 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
             sfxPlayer.release();
             sfxPlayer = null;
         }
+        if (pcmSound != null) {
+            pcmSound.stop();
+        }
         boolean previousDelaysEnabled = computeDelaysEnabled();
         turboSkipping = true;
         turboMusicChanged = false;
@@ -850,6 +865,9 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
         if (sfxPlayer != null) {
             float sfxVol = Prefs.getSfxVolumePercent(this) / 100f;
             sfxPlayer.setVolume(sfxVol, sfxVol);
+        }
+        if (pcmSound != null) {
+            pcmSound.setVolume(Prefs.getSfxVolumePercent(this) / 100f);
         }
     }
 
@@ -1665,6 +1683,18 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
 
     /** "sound file times": times &lt; 0 loops forever, otherwise plays that many times then stops. */
     private void playOneShot(File file, int times) {
+        if (vn3dActive) {
+            if (pcmSound == null) {
+                pcmSound = new io.github.davidgith1.vndsandroideink.vn3d.PcmSoundPlayer();
+                pcmSound.setVolume(Prefs.getSfxVolumePercent(this) / 100f);
+            }
+            if (file == null || muteAudio || !file.exists()) {
+                pcmSound.stop();
+            } else {
+                pcmSound.play(file, times);
+            }
+            return;
+        }
         if (sfxPlayer != null) {
             sfxPlayer.setOnCompletionListener(null);
             sfxPlayer.release();
@@ -2054,6 +2084,10 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
         super.onDestroy();
         if (engine instanceof Vn3dEngine) {
             ((Vn3dEngine) engine).close();
+        }
+        if (pcmSound != null) {
+            pcmSound.release();
+            pcmSound = null;
         }
         typeHandler.removeCallbacksAndMessages(null);
         if (musicPlayer != null) {

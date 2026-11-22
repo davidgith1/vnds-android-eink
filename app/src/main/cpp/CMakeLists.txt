@@ -6,6 +6,8 @@ project(vn3d C)
 add_library(vn3d SHARED
 	3dvn/gs.c
 	3dvn/savefile.c
+	3dvn/wav.c
+	vn3d_audio.c
 	vn3d_session.c
 	vn3d_jni.c)
 target_compile_options(vn3d PRIVATE -O2 -Wall)
