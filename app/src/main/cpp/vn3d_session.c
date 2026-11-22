@@ -295,6 +295,29 @@ const GsEvent *vn3d_next(Vn3d *game)
 	}
 }
 
+void vn3d_reload_globals(Vn3d *game)
+{
+	struct { char name[GS_NAME_LEN]; long number; } held[MAX_GLOBALS];
+	int held_count = game->global_count;
+	memcpy(held, game->globals, sizeof(held[0]) * (size_t)held_count);
+	globals_load(game);
+	for (int h = 0; h < held_count; ++h) {
+		int found = 0;
+		for (int i = 0; i < game->global_count && !found; ++i) {
+			if (strcmp(game->globals[i].name, held[h].name) == 0) {
+				found = 1;
+				if (held[h].number > game->globals[i].number) game->globals[i].number = held[h].number;
+			}
+		}
+		if (!found && game->global_count < MAX_GLOBALS) {
+			snprintf(game->globals[game->global_count].name, GS_NAME_LEN, "%s", held[h].name);
+			game->globals[game->global_count++].number = held[h].number;
+		}
+	}
+	globals_apply(game);
+	globals_save(game);
+}
+
 const GsEvent *vn3d_event(const Vn3d *game) { return &game->event; }
 const Scene *vn3d_scene(const Vn3d *game) { return &game->scene; }
 const Backlog *vn3d_backlog(const Vn3d *game) { return &game->backlog; }

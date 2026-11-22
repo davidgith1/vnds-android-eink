@@ -134,6 +134,12 @@ JNIEXPORT jstring JNICALL CLASS(variable)(JNIEnv *env, jclass cls, jlong handle,
 	return value != NULL ? str(env, value) : NULL;
 }
 
+JNIEXPORT void JNICALL CLASS(reloadGlobals)(JNIEnv *env, jclass cls, jlong handle)
+{
+	(void)env; (void)cls;
+	vn3d_reload_globals(game_of(handle));
+}
+
 JNIEXPORT jstring JNICALL CLASS(script)(JNIEnv *env, jclass cls, jlong handle)
 {
 	(void)cls;

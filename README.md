@@ -206,6 +206,9 @@ they behave the same and **their saves are the same files**:
   only on one side; choose **Pull**, **Push** or **Newest of each**. Endings and unlocks are
   merged both ways; replaced files keep a `.bak` copy here and on the server. The 3DS and
   Wii U versions sync with the same server, so you can continue on any of them.
+  **Auto sync while playing** (a toggle in the same dialog) does this in the background, newest
+  of each, when a game opens, after every save and when a story ends; a download never replaces
+  a slot that was saved over meanwhile.
 
 Guides: besides the structured JSON guides below, **Import guide…** also accepts a plain-text
 walkthrough (e.g. the `games/<name>.txt` a 3DVN game uses on the consoles). It opens from the

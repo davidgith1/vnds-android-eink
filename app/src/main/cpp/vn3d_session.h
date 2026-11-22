@@ -21,6 +21,10 @@ const GsEvent *vn3d_next(Vn3d *game);
 const GsEvent *vn3d_event(const Vn3d *game);   /* the current one (e.g. after a load) */
 int vn3d_choose(Vn3d *game, int index);
 
+/* Re-reads <name>.3vglobal (e.g. after a sync merged it) and combines it with the flags the
+   running game holds: each flag keeps its highest value; the result goes to the game and file. */
+void vn3d_reload_globals(Vn3d *game);
+
 const Scene *vn3d_scene(const Vn3d *game);
 const Backlog *vn3d_backlog(const Vn3d *game);
 const char *vn3d_variable(const Vn3d *game, const char *name);   /* NULL if unset */

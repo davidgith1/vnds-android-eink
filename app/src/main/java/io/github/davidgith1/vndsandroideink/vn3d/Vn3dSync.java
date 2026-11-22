@@ -60,6 +60,34 @@ public final class Vn3dSync {
     private Vn3dSync() {
     }
 
+    public static boolean isAutoSync(Context context) {
+        SharedPreferences p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        return p.getBoolean("auto", false) && !p.getString("address", "").trim().isEmpty();
+    }
+
+    public static boolean autoSyncSetting(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("auto", false);
+    }
+
+    public static void setAutoSync(Context context, boolean on) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("auto", on).apply();
+    }
+
+    /**
+     * Auto sync (background, while playing): newest of each with the saved server.
+     * @return a summary when saves were downloaded or uploaded, null when nothing changed.
+     */
+    public static String autoSync(Context context, String game) throws IOException {
+        Server server = server(context, savedAddress(context));
+        List<Item> items = scan(context, server, game);
+        boolean any = false;
+        for (Item item : items) {
+            any |= item.status != Status.SAME;
+        }
+        String summary = apply(context, server, game, items, Mode.NEWEST);
+        return any ? "Auto sync: " + summary : null;
+    }
+
     public static String savedAddress(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("address", "");
     }
@@ -187,6 +215,9 @@ public final class Vn3dSync {
                 boolean push = mode == Mode.PUSH ? item.status != Status.REMOTE_ONLY : mode == Mode.NEWEST && !remoteWins;
                 File local = Vn3dSaves.slotFile(context, game, item.slot);
                 if (pull) {
+                    if (saveTime(readFile(local)) != item.localTime) {
+                        continue;   // saved over since the check: keep the newer local save
+                    }
                     writeFile(local, Vn3dNative.portable(item.remote));
                     pulled++;
                 } else if (push) {

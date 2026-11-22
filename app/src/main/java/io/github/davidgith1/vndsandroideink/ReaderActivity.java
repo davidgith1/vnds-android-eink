@@ -173,6 +173,8 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
     /** 3DVN games: voices and sound effects through one long-lived AudioTrack instead of a new
      * MediaPlayer per line (which made the music stutter on each voice line). */
     private io.github.davidgith1.vndsandroideink.vn3d.PcmSoundPlayer pcmSound;
+    /** 3DVN auto sync (see {@link #autoSync}): one at a time, another queued if asked meanwhile. */
+    private boolean autoSyncRunning, autoSyncAgain, autoSyncErrorShown;
     private int sfxRepeatsRemaining;
     /** Tracks which players an overlay (text log, menu, settings, save/load) paused, so resuming
      * doesn't restart something that was already stopped/changed while the overlay was open. */
@@ -464,6 +466,7 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
                 return;
             }
             engine.setDelaysEnabled(computeDelaysEnabled());
+            autoSync();   // newer saves from the server, if auto sync is on
             int slot = getIntent().getIntExtra(EXTRA_LOAD_SLOT, -1);
             if (slot >= 0 && Vn3dSaves.slotFile(this, vnKey(), slot).isFile()) {
                 loadFromSlot(slot);
@@ -1283,6 +1286,7 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
             SaveManager.clearResume(this, vnKey()); // resuming a finished story doesn't mean anything
             if (vn3dActive) {
                 Vn3dSaves.clearResume(this, vnKey());
+                autoSync();   // endings seen
             }
             autoButton.setVisibility(View.GONE);
             textLogButton.setVisibility(View.GONE);
@@ -1762,6 +1766,50 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
         }
     }
 
+    /** 3DVN: syncs this game's saves with the game-sync server in the background (newest of
+     * each), when auto sync is on; a short note when saves moved, one when it can't connect. */
+    private void autoSync() {
+        if (!vn3dActive || !io.github.davidgith1.vndsandroideink.vn3d.Vn3dSync.isAutoSync(this)) {
+            return;
+        }
+        if (autoSyncRunning) {
+            autoSyncAgain = true;
+            return;
+        }
+        autoSyncRunning = true;
+        autoSyncAgain = false;
+        String game = vnKey();
+        android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            String message;
+            boolean failed = false;
+            try {
+                message = io.github.davidgith1.vndsandroideink.vn3d.Vn3dSync.autoSync(app, game);
+            } catch (Exception e) {
+                message = getString(R.string.sync_failed, e.getMessage());
+                failed = true;
+            }
+            String shown = message;
+            boolean error = failed;
+            runOnUiThread(() -> {
+                autoSyncRunning = false;
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (engine instanceof Vn3dEngine) {
+                    ((Vn3dEngine) engine).reloadGlobals();
+                }
+                if (shown != null && (!error || !autoSyncErrorShown)) {
+                    Toast.makeText(this, shown, Toast.LENGTH_SHORT).show();
+                    autoSyncErrorShown |= error;
+                }
+                if (autoSyncAgain) {
+                    autoSync();
+                }
+            });
+        }, "3dvn-autosync").start();
+    }
+
     // ---- Save / load ----------------------------------------------------------------------
 
     private String vnKey() {
@@ -1864,6 +1912,8 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
                     preview.length() > 70 ? preview.substring(0, 70) : preview);
             if (problem != null && slot != SaveManager.SLOT_RESUME) {
                 Toast.makeText(this, problem, Toast.LENGTH_LONG).show();
+            } else if (slot != SaveManager.SLOT_RESUME) {
+                autoSync();
             }
             return;
         }

@@ -312,6 +312,11 @@ public final class Vn3dEngine implements VnEngine {
         return null;
     }
 
+    /** After a sync merged the endings / unlocks file: combine it with this game's flags. */
+    public void reloadGlobals() {
+        Vn3dNative.reloadGlobals(handle);
+    }
+
     /** Oldest first: {speaker, text} pairs of the last 40 lines. */
     public List<String[]> backlog() {
         String[] items = Vn3dNative.backlog(handle);

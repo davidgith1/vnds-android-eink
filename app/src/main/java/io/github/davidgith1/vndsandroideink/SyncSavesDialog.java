@@ -61,6 +61,19 @@ public final class SyncSavesDialog {
         fill.topMargin = dp(context, 12);
         content.addView(address, fill);
 
+        TextView autoToggle = flatButton(context, "");
+        Runnable showAuto = () -> autoToggle.setText(context.getString(R.string.sync_auto,
+                context.getString(Vn3dSync.autoSyncSetting(context) ? R.string.on : R.string.off)));
+        showAuto.run();
+        autoToggle.setOnClickListener(v -> {
+            Vn3dSync.setAutoSync(context, !Vn3dSync.autoSyncSetting(context));
+            showAuto.run();
+        });
+        LinearLayout.LayoutParams autoLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        autoLp.topMargin = dp(context, 8);
+        content.addView(autoToggle, autoLp);
+
         TextView status = new TextView(context);
         status.setTextColor(text);
         status.setTextSize(14);

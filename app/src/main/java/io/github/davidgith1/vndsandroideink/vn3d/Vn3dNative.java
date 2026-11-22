@@ -40,6 +40,9 @@ public final class Vn3dNative {
 
     public static native String script(long handle);
 
+    /** Combines a re-read globals file (after a sync) with the running game's flags. */
+    public static native void reloadGlobals(long handle);
+
     public static native int pc(long handle);
 
     /** @return null on success, else why not. */

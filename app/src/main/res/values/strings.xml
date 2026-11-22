@@ -45,6 +45,7 @@
     <string name="increase_text_speed">Increase text speed</string>
     <string name="close">Close</string>
     <string name="sync_saves">Sync saves</string>
+    <string name="sync_auto">Auto sync while playing: %1$s</string>
     <string name="sync_address_hint">Server address, e.g. 192.168.0.10:2121</string>
     <string name="sync_explain">Syncs this game\'s saves with a game-sync server on your network (the same one the 3DS and Wii U versions use). Enter its address and tap Check.</string>
     <string name="sync_check">Check</string>
