@@ -129,6 +129,12 @@
     <string name="reset_to_defaults_confirm_message">Every setting in this list goes back to its default value. This doesn\'t affect save data.</string>
     <string name="start_from_beginning">Start from beginning</string>
     <string name="resume_novel">Resume</string>
+    <string name="continue_checking">Checking the server…</string>
+    <string name="continue_nothing">Nothing to continue yet</string>
+    <string name="continue_where_title">Continue from where?</string>
+    <string name="continue_where_message">You left off at different places.\nThis device: %1$s\nServer (another device): %2$s</string>
+    <string name="continue_here">Continue here</string>
+    <string name="continue_from_server">From server</string>
     <string name="load_save">Load save…</string>
     <string name="confirm_quit_title">Quit?</string>
     <string name="confirm_quit_message">Are you sure you want to quit?</string>

@@ -14,6 +14,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import io.github.davidgith1.vndsandroideink.SaveManager;
+
 /**
  * Syncs one game's 3DVN saves with a game-sync FTP server, the same way the 3DS / Wii U / PC
  * versions do (and in the same server folder, /3dvn): each save slot is compared by the time
@@ -56,6 +58,19 @@ public final class Vn3dSync {
     }
 
     private static final String PREFS = "vn3d_sync";
+    private static final String LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK";
+
+    /**
+     * Android 17+ only lets an app reach devices on the home network (the sync server) with
+     * the "local network" permission: asked for when sync is about to be used. Without it the
+     * connection just times out.
+     */
+    public static void askLocalNetwork(android.app.Activity activity) {
+        if (android.os.Build.VERSION.SDK_INT >= 37
+                && activity.checkSelfPermission(LOCAL_NETWORK) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            activity.requestPermissions(new String[]{LOCAL_NETWORK}, 37);
+        }
+    }
 
     private Vn3dSync() {
     }
@@ -78,14 +93,63 @@ public final class Vn3dSync {
      * @return a summary when saves were downloaded or uploaded, null when nothing changed.
      */
     public static String autoSync(Context context, String game) throws IOException {
+        return autoSync(context, game, false);
+    }
+
+    /**
+     * @param resumeWritten the resume was just written here (leaving the reader): upload it
+     *     whatever the clocks say. The resume is never downloaded by auto sync: Continue asks.
+     */
+    public static String autoSync(Context context, String game, boolean resumeWritten) throws IOException {
         Server server = server(context, savedAddress(context));
         List<Item> items = scan(context, server, game);
+        List<Item> used = new ArrayList<>();
         boolean any = false;
         for (Item item : items) {
+            if (item.slot == SaveManager.SLOT_RESUME) {
+                boolean push = item.status == Status.LOCAL_ONLY || item.status == Status.LOCAL_NEWER
+                        || (resumeWritten && item.status == Status.REMOTE_NEWER);
+                if (!push) {
+                    continue;
+                }
+                item = new Item(item.slot, Status.LOCAL_NEWER, item.localTime, item.remoteTime, item.remote);
+            }
             any |= item.status != Status.SAME;
+            used.add(item);
         }
-        String summary = apply(context, server, game, items, Mode.NEWEST);
+        String summary = apply(context, server, game, used, Mode.NEWEST);
         return any ? "Auto sync: " + summary : null;
+    }
+
+    /** The server's resume for this game, or null (none, or no server). Network: background. */
+    public static byte[] fetchResume(Context context, String game) {
+        Server server = server(context, savedAddress(context));
+        try (FtpClient ftp = new FtpClient(server.host, server.port, server.user, server.password)) {
+            return ftp.get(server.folder + "/saves/" + fileName(game, SaveManager.SLOT_RESUME));
+        } catch (IOException e) {
+            android.util.Log.w("Vn3dSync", "resume check: " + e);
+            return null;
+        }
+    }
+
+    /** The resume here, or null. */
+    public static byte[] localResume(Context context, String game) {
+        return readFile(Vn3dSaves.slotFile(context, game, SaveManager.SLOT_RESUME));
+    }
+
+    /** Puts the server's resume in place here (the old one kept as .bak). */
+    public static void useResume(Context context, String game, byte[] data) throws IOException {
+        writeFile(Vn3dSaves.slotFile(context, game, SaveManager.SLOT_RESUME), Vn3dNative.portable(data));
+    }
+
+    /** When a save was made (seconds), 0 if none. */
+    public static long timeOf(byte[] data) {
+        return saveTime(data);
+    }
+
+    /** "<game>_<slot>.3vsav", or "<game>_resume.3vsav" for the resume (shared by every version). */
+    static String fileName(String game, int slot) {
+        return slot == SaveManager.SLOT_RESUME ? game + "_resume.3vsav" : game + "_" + slot + ".3vsav";
     }
 
     public static String savedAddress(Context context) {
@@ -159,8 +223,8 @@ public final class Vn3dSync {
         List<Item> items = new ArrayList<>();
         try (FtpClient ftp = new FtpClient(server.host, server.port, server.user, server.password)) {
             List<String> names = ftp.list(server.folder + "/saves");
-            for (int slot = 1; slot <= Vn3dSaves.SLOT_COUNT; slot++) {
-                String name = game + "_" + slot + ".3vsav";
+            for (int slot = SaveManager.SLOT_RESUME; slot <= Vn3dSaves.SLOT_COUNT; slot++) {   // 0: the resume
+                String name = fileName(game, slot);
                 byte[] local = readFile(Vn3dSaves.slotFile(context, game, slot));
                 byte[] remote = names.contains(name) ? ftp.get(server.folder + "/saves/" + name) : null;
                 if (local == null && remote == null) {
@@ -223,7 +287,7 @@ public final class Vn3dSync {
                 } else if (push) {
                     byte[] data = readFile(local);
                     if (data != null) {
-                        ftp.put(server.folder + "/saves/" + game + "_" + item.slot + ".3vsav", Vn3dNative.portable(data));
+                        ftp.put(server.folder + "/saves/" + fileName(game, item.slot), Vn3dNative.portable(data));
                         pushed++;
                     }
                 }

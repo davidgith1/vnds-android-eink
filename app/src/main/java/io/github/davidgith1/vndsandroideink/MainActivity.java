@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import io.github.davidgith1.vndsandroideink.vn3d.Vn3dSaves;
+import io.github.davidgith1.vndsandroideink.vn3d.Vn3dSync;
 import io.github.davidgith1.vndsandroideink.nscripter.NsSaveManager;
 
 import org.json.JSONException;
@@ -236,7 +237,11 @@ public class MainActivity extends AppCompatActivity implements LibraryAdapter.Li
         String vnKey = entry.localDir.getName();
         boolean isNs = entry.engineType == VnEntry.EngineType.NSCRIPTER;
         boolean is3d = entry.engineType == VnEntry.EngineType.VN3D;
-        boolean hasResume = is3d ? Vn3dSaves.hasResume(this, vnKey)
+        if (is3d && Vn3dSync.isAutoSync(this)) {
+            Vn3dSync.askLocalNetwork(this);   // Android 17+: before Continue talks to the server
+        }
+        // 3DVN with auto sync: there may be a resume on the server (another device)
+        boolean hasResume = is3d ? Vn3dSaves.hasResume(this, vnKey) || Vn3dSync.isAutoSync(this)
                 : isNs ? NsSaveManager.hasResume(this, vnKey) : SaveManager.hasResume(this, vnKey);
         List<SaveManager.SlotInfo> slots = is3d ? Vn3dSaves.listSlots(this, vnKey)
                 : isNs ? NsSaveManager.listSlots(this, vnKey) : SaveManager.listSlots(this, vnKey);
@@ -259,7 +264,11 @@ public class MainActivity extends AppCompatActivity implements LibraryAdapter.Li
 
             @Override
             public void onResume() {
-                launchReader(entry, SaveManager.SLOT_RESUME);
+                if (is3d && Vn3dSync.isAutoSync(MainActivity.this)) {
+                    continueVn3d(entry, vnKey);
+                } else {
+                    launchReader(entry, SaveManager.SLOT_RESUME);
+                }
             }
 
             @Override
@@ -278,6 +287,56 @@ public class MainActivity extends AppCompatActivity implements LibraryAdapter.Li
                         slot -> onSlotPicked(entry, slot, hasResume), null);
             }
         });
+    }
+
+    /** 3DVN Continue with auto sync: the server's resume may be newer (played on another
+     * device). Fetched in the background; if it differs from the one here the player picks,
+     * seeing both times (console clocks are often off, so the newer one isn't just taken). */
+    private void continueVn3d(VnEntry entry, String vnKey) {
+        Vn3dSync.askLocalNetwork(this);
+        Toast.makeText(this, R.string.continue_checking, Toast.LENGTH_SHORT).show();
+        android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            byte[] remote = Vn3dSync.fetchResume(app, vnKey);
+            byte[] local = Vn3dSync.localResume(app, vnKey);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                long here = Vn3dSync.timeOf(local), there = Vn3dSync.timeOf(remote);
+                if (remote == null || there == 0) {
+                    if (local != null) {
+                        launchReader(entry, SaveManager.SLOT_RESUME);
+                    } else {
+                        Toast.makeText(this, R.string.continue_nothing, Toast.LENGTH_SHORT).show();
+                    }
+                } else if (local == null || here == 0) {
+                    useServerResume(entry, vnKey, remote);
+                } else if (here == there || java.util.Arrays.equals(local, remote)) {
+                    launchReader(entry, SaveManager.SLOT_RESUME);
+                } else {
+                    java.text.SimpleDateFormat format = new java.text.SimpleDateFormat(
+                            "MM-dd HH:mm", java.util.Locale.getDefault());
+                    ConfirmDialog.show(this, getString(R.string.continue_where_title),
+                            getString(R.string.continue_where_message,
+                                    format.format(new java.util.Date(here * 1000)),
+                                    format.format(new java.util.Date(there * 1000))),
+                            getString(R.string.continue_here),
+                            () -> launchReader(entry, SaveManager.SLOT_RESUME),
+                            getString(R.string.continue_from_server),
+                            () -> useServerResume(entry, vnKey, remote), null);
+                }
+            });
+        }, "vn3d-continue").start();
+    }
+
+    private void useServerResume(VnEntry entry, String vnKey, byte[] remote) {
+        try {
+            Vn3dSync.useResume(this, vnKey, remote);
+        } catch (java.io.IOException e) {
+            Toast.makeText(this, getString(R.string.sync_failed, e.getMessage()), Toast.LENGTH_LONG).show();
+        }
+        launchReader(entry, SaveManager.SLOT_RESUME);
     }
 
     private void onSlotPicked(VnEntry entry, int slot, boolean hadResume) {

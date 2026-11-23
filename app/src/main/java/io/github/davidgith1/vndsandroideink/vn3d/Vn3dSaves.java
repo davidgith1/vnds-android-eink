@@ -37,7 +37,15 @@ public final class Vn3dSaves {
 
     public static File slotFile(Context context, String game, int slot) {
         if (slot == SaveManager.SLOT_RESUME) {
-            return new File(savesDir(context), "." + game + ".resume.3vsav");
+            // <game>_resume.3vsav, the same file as on the 3DS / Wii U / PC (and synced);
+            // earlier versions kept a hidden ".<game>.resume.3vsav": moved over once
+            File shared = new File(savesDir(context), game + "_resume.3vsav");
+            File old = new File(savesDir(context), "." + game + ".resume.3vsav");
+            if (old.isFile() && !shared.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                old.renameTo(shared);
+            }
+            return shared;
         }
         return new File(savesDir(context), game + "_" + slot + ".3vsav");
     }

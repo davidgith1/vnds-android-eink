@@ -219,6 +219,9 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
         vn3dActive = VnEntry.EngineType.VN3D.name().equals(getIntent().getStringExtra(EXTRA_VN_ENGINE))
                 || (getIntent().getStringExtra(EXTRA_VN_ENGINE) == null && new File(vnDir, "main.3vs").isFile());
         nsEngineActive = !vn3dActive && decideEngineType();
+        if (vn3dActive && io.github.davidgith1.vndsandroideink.vn3d.Vn3dSync.isAutoSync(this)) {
+            io.github.davidgith1.vndsandroideink.vn3d.Vn3dSync.askLocalNetwork(this);   // Android 17+
+        }
         novelFont = loadNovelFont();
         hasGuide = GuideManager.hasGuide(this, vnKey());
 
@@ -1767,6 +1770,23 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
     /** 3DVN: after the player saves (only then), syncs this game's saves with the game-sync
      * server in the background (newest of each) when auto sync is on; a short note when saves
      * moved, one when it can't connect. */
+    /** 3DVN: the resume was just written (leaving the reader): upload it in the background when
+     * auto sync is on. Quietly: the reader may already be gone. */
+    private void uploadResume() {
+        if (!vn3dActive || !io.github.davidgith1.vndsandroideink.vn3d.Vn3dSync.isAutoSync(this)) {
+            return;
+        }
+        String game = vnKey();
+        android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            try {
+                io.github.davidgith1.vndsandroideink.vn3d.Vn3dSync.autoSync(app, game, true);
+            } catch (Exception e) {
+                // no server right now: the next save or sync uploads it
+            }
+        }, "vn3d-resume-upload").start();
+    }
+
     private void autoSync() {
         if (!vn3dActive || !io.github.davidgith1.vndsandroideink.vn3d.Vn3dSync.isAutoSync(this)) {
             return;
@@ -1913,6 +1933,8 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
                 Toast.makeText(this, problem, Toast.LENGTH_LONG).show();
             } else if (slot != SaveManager.SLOT_RESUME) {
                 autoSync();
+            } else if (problem == null) {
+                uploadResume();   // where the player left off, for the other devices
             }
             return;
         }

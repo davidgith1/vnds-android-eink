@@ -34,6 +34,9 @@ public final class SyncSavesDialog {
     }
 
     public static void show(Context context, String game, Runnable onSynced) {
+        if (context instanceof android.app.Activity) {
+            Vn3dSync.askLocalNetwork((android.app.Activity) context);
+        }
         Handler main = new Handler(Looper.getMainLooper());
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -199,7 +202,8 @@ public final class SyncSavesDialog {
         for (Vn3dSync.Item item : items) {
             String here = item.localTime > 0 ? format.format(new Date(item.localTime * 1000)) : "-";
             String there = item.remoteTime > 0 ? format.format(new Date(item.remoteTime * 1000)) : "-";
-            out.append(String.format(Locale.ROOT, "\n%-4d %-11s %-11s %s", item.slot, here, there,
+            String slot = item.slot == SaveManager.SLOT_RESUME ? "Res." : String.valueOf(item.slot);
+            out.append(String.format(Locale.ROOT, "\n%-4s %-11s %-11s %s", slot, here, there,
                     context.getString(statusText(item.status))));
         }
         return out.toString();

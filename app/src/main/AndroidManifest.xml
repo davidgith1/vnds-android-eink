@@ -4,6 +4,8 @@
 
     <!-- Only ever used for the optional, user-triggered "Get info from VNDB" fetch. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 17+: reaching the game-sync server on the home network (save sync) -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <application
         android:name=".VndsApp"

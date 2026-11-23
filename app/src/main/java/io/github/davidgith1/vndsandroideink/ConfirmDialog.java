@@ -27,6 +27,12 @@ public final class ConfirmDialog {
 
     public static void show(Context context, String title, String message, String confirmLabel,
                              OnConfirmed onConfirmed, Runnable onDismiss) {
+        show(context, title, message, context.getString(R.string.cancel), null, confirmLabel, onConfirmed, onDismiss);
+    }
+
+    /** Two choices: the left button runs {@code onOther} (instead of only cancelling). */
+    public static void show(Context context, String title, String message, String otherLabel, Runnable onOther,
+                             String confirmLabel, OnConfirmed onConfirmed, Runnable onDismiss) {
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setBackgroundResource(R.drawable.bg_menu_panel);
@@ -67,7 +73,7 @@ public final class ConfirmDialog {
             dialog.setOnDismissListener(d -> onDismiss.run());
         }
 
-        TextView cancelButton = flatButton(context, context.getString(R.string.cancel));
+        TextView cancelButton = flatButton(context, otherLabel);
         TextView confirmButton = flatButton(context, confirmLabel);
         LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
@@ -76,7 +82,12 @@ public final class ConfirmDialog {
         buttonRow.addView(confirmButton, new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        cancelButton.setOnClickListener(v -> dialog.dismiss());
+        cancelButton.setOnClickListener(v -> {
+            dialog.dismiss();
+            if (onOther != null) {
+                onOther.run();
+            }
+        });
         confirmButton.setOnClickListener(v -> {
             dialog.dismiss();
             onConfirmed.onConfirmed();
