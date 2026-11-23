@@ -466,7 +466,6 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
                 return;
             }
             engine.setDelaysEnabled(computeDelaysEnabled());
-            autoSync();   // newer saves from the server, if auto sync is on
             int slot = getIntent().getIntExtra(EXTRA_LOAD_SLOT, -1);
             if (slot >= 0 && Vn3dSaves.slotFile(this, vnKey(), slot).isFile()) {
                 loadFromSlot(slot);
@@ -1286,7 +1285,6 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
             SaveManager.clearResume(this, vnKey()); // resuming a finished story doesn't mean anything
             if (vn3dActive) {
                 Vn3dSaves.clearResume(this, vnKey());
-                autoSync();   // endings seen
             }
             autoButton.setVisibility(View.GONE);
             textLogButton.setVisibility(View.GONE);
@@ -1766,8 +1764,9 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
         }
     }
 
-    /** 3DVN: syncs this game's saves with the game-sync server in the background (newest of
-     * each), when auto sync is on; a short note when saves moved, one when it can't connect. */
+    /** 3DVN: after the player saves (only then), syncs this game's saves with the game-sync
+     * server in the background (newest of each) when auto sync is on; a short note when saves
+     * moved, one when it can't connect. */
     private void autoSync() {
         if (!vn3dActive || !io.github.davidgith1.vndsandroideink.vn3d.Vn3dSync.isAutoSync(this)) {
             return;
