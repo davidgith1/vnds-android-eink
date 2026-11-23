@@ -122,6 +122,12 @@ public final class Vn3dEngine implements VnEngine {
                     showSprite(e[3], e[4], e[5]);
                     break;
                 case Vn3dNative.EV_HIDE: {
+                    if ("*".equals(e[3])) {   // hide *: every sprite
+                        for (Integer all : layers.values()) {
+                            listener.onSpriteCleared(all);
+                        }
+                        break;
+                    }
                     Integer layer = layers.get(e[3]);
                     if (layer != null) {
                         listener.onSpriteCleared(layer);

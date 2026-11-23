@@ -251,6 +251,8 @@ static void apply_to_scene(Vn3d *game, const GsEvent *e)
 		sprite->alpha = sprite->to = 1.0f;
 		sprite->from = 0.0f;
 		sprite->duration = sprite->elapsed = 0.0f;
+	} else if (e->type == GS_EV_HIDE && strcmp(e->name, "*") == 0) {   /* hide *: all sprites */
+		memset(scene->sprites, 0, sizeof(scene->sprites));
 	} else if (e->type == GS_EV_HIDE) {
 		Sprite *sprite = find_sprite(game, e->name);
 		if (sprite != NULL) memset(sprite, 0, sizeof(*sprite));
@@ -351,6 +353,10 @@ int vn3d_save(Vn3d *game, const char *path, const char *preview, char *error, si
 	data->event = game->event;
 	data->backlog = game->backlog;
 	save_encode(data, encoded);
+	/* variables past the main block's 128 (large VNDS conversions), as 3DVN writes them */
+	size_t vars_cap = (size_t)(GS_MAX_VARS - SAVE_FILE_VARS) * (GS_NAME_LEN + GS_STR_LEN + 8) + 8;
+	unsigned char *vars = malloc(vars_cap);
+	size_t vars_size = vars != NULL ? save_encode_vars(data, vars, vars_cap) : 0;
 	free(data);
 	/* the background-loop block every 3DVN save carries (no loop running here) */
 	GsBgLoop loop;
@@ -362,9 +368,12 @@ int vn3d_save(Vn3d *game, const char *path, const char *preview, char *error, si
 	FILE *file = fopen(temporary, "wb");
 	int ok = file != NULL && gs_bgloop_encode(&loop, loop_data)
 		&& fwrite(encoded, SAVE_FILE_SIZE, 1, file) == 1
-		&& fwrite(loop_data, sizeof(loop_data), 1, file) == 1;
+		&& fwrite(loop_data, sizeof(loop_data), 1, file) == 1
+		&& (game->state.var_count <= SAVE_FILE_VARS
+			|| (vars_size > 0 && fwrite(vars, 1, vars_size, file) == vars_size));
 	if (file != NULL) ok = fclose(file) == 0 && ok;
 	free(encoded);
+	free(vars);
 	if (!ok || rename(temporary, path) != 0) {
 		remove(temporary);
 		snprintf(error, size, "can't write the save (%s)", strerror(errno));
@@ -401,7 +410,12 @@ int vn3d_load(Vn3d *game, const char *path, char *error, size_t size)
 	size_t length = 0;
 	unsigned char *bytes = read_whole(path, &length);
 	SaveData *data = bytes != NULL ? malloc(sizeof(*data)) : NULL;
-	if (data == NULL || !save_decode(bytes, length, data)) {
+	int decoded = data != NULL && save_decode(bytes, length, data);
+	if (decoded && length > SAVE_FILE_SIZE + GS_BGLOOP_SAVE_SIZE
+		&& save_decode_vars(bytes + SAVE_FILE_SIZE + GS_BGLOOP_SAVE_SIZE,
+			length - SAVE_FILE_SIZE - GS_BGLOOP_SAVE_SIZE, data) < 0)
+		decoded = 0;
+	if (!decoded) {
 		snprintf(error, size, bytes == NULL ? "slot is empty" : "not a 3DVN save");
 		free(bytes);
 		free(data);
