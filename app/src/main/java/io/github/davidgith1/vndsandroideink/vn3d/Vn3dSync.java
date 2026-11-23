@@ -132,6 +132,17 @@ public final class Vn3dSync {
         }
     }
 
+    /** The story ended: the server's resume is moved aside (to .bak), or Continue would bring
+     * back a finished story. Network: background. */
+    public static void retireResume(Context context, String game) {
+        Server server = server(context, savedAddress(context));
+        try (FtpClient ftp = new FtpClient(server.host, server.port, server.user, server.password)) {
+            ftp.retire(server.folder + "/saves/" + fileName(game, SaveManager.SLOT_RESUME));
+        } catch (IOException e) {
+            android.util.Log.w("Vn3dSync", "retire resume: " + e);
+        }
+    }
+
     /** The resume here, or null. */
     public static byte[] localResume(Context context, String game) {
         return readFile(Vn3dSaves.slotFile(context, game, SaveManager.SLOT_RESUME));

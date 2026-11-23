@@ -1288,6 +1288,13 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
             SaveManager.clearResume(this, vnKey()); // resuming a finished story doesn't mean anything
             if (vn3dActive) {
                 Vn3dSaves.clearResume(this, vnKey());
+                if (io.github.davidgith1.vndsandroideink.vn3d.Vn3dSync.isAutoSync(this)) {
+                    // and the server's copy, or Continue would bring back the finished story
+                    String game = vnKey();
+                    android.content.Context app = getApplicationContext();
+                    new Thread(() -> io.github.davidgith1.vndsandroideink.vn3d.Vn3dSync.retireResume(app, game),
+                            "vn3d-resume-retire").start();
+                }
             }
             autoButton.setVisibility(View.GONE);
             textLogButton.setVisibility(View.GONE);

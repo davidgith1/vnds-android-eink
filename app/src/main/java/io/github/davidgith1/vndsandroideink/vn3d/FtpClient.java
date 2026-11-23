@@ -191,6 +191,16 @@ public final class FtpClient implements Closeable {
         }
     }
 
+    /** Moves PATH out of the way, to PATH.bak (so it can still be recovered). */
+    public void retire(String path) throws IOException {
+        if (command("RNFR " + path) != 350) {
+            return;   // not there
+        }
+        command("DELE " + path + ".bak");
+        command("RNFR " + path);
+        command("RNTO " + path + ".bak");
+    }
+
     public void mkdir(String folder) throws IOException {
         command("MKD " + folder);
     }
