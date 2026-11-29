@@ -316,7 +316,7 @@ public class MainActivity extends AppCompatActivity implements LibraryAdapter.Li
                     launchReader(entry, SaveManager.SLOT_RESUME);
                 } else {
                     java.text.SimpleDateFormat format = new java.text.SimpleDateFormat(
-                            "MM-dd HH:mm", java.util.Locale.getDefault());
+                            "yyyy-MM-dd HH:mm", java.util.Locale.getDefault());
                     ConfirmDialog.show(this, getString(R.string.continue_where_title),
                             getString(R.string.continue_where_message,
                                     format.format(new java.util.Date(here * 1000)),

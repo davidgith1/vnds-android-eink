@@ -197,7 +197,7 @@ public final class SyncSavesDialog {
         if (items.isEmpty()) {
             return context.getString(R.string.sync_nothing);
         }
-        SimpleDateFormat format = new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault());
+        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault());
         StringBuilder out = new StringBuilder(String.format(Locale.ROOT, "%-4s %-11s %-11s", "Slot", "Here", "Server"));
         for (Vn3dSync.Item item : items) {
             String here = item.localTime > 0 ? format.format(new Date(item.localTime * 1000)) : "-";
