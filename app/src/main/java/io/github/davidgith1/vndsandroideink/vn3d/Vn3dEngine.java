@@ -224,7 +224,8 @@ public final class Vn3dEngine implements VnEngine {
     }
 
     private File audio(String name) {
-        for (String ext : new String[]{".ogg", ".wav"}) {
+        // .flac: soundtrack music in PC / Wii U packs (3DVN tries it first too)
+        for (String ext : new String[]{".flac", ".ogg", ".wav"}) {
             File file = new File(gameDir, "audio/" + name + ext);
             if (file.isFile()) {
                 return file;

@@ -7,7 +7,7 @@
 #include <sys/stat.h>
 #include <time.h>
 
-#define MAX_GLOBALS 128
+#define MAX_GLOBALS 1024   /* Tsukihime keeps ~310 (endings, scenes seen) */
 
 struct Vn3d {
 	char game_dir[512], saves_dir[512], name[128];
@@ -430,6 +430,11 @@ int vn3d_load(Vn3d *game, const char *path, char *error, size_t size)
 	if (strcmp(wanted, game->script) != 0 && !switch_script(game, wanted)) {
 		problem = "chapter script is missing";
 	} else if (data->header.script_hash != game->script_hash) {
+		problem = relocate(game, data);
+	} else if (data->event.type == GS_EV_SAY && data->state.call_depth == 0
+		&& gs_find_say(game->program, data->event.text, data->state.pc - 1) != data->state.pc - 1) {
+		/* The fingerprint covers main.3vs, not chapter scripts: a chapter updated since (lines
+		   added before the saved one) has the saved line elsewhere (as 3DVN's load_slot). */
 		problem = relocate(game, data);
 	}
 	if (problem == NULL && !gs_state_valid(game->program, &data->state)) problem = "save file is damaged";

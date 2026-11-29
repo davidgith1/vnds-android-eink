@@ -1748,7 +1748,57 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
         }
     }
 
+    /** 3DVN loop points for the playing music (milliseconds; end 0 = none): audio/NAME.loop
+     * holds "start end" in seconds. MediaPlayer can't loop a section, so a timer jumps back. */
+    private final Handler loopHandler = new Handler(Looper.getMainLooper());
+    private int loopStartMs, loopEndMs;
+    private final Runnable loopCheck = new Runnable() {
+        @Override
+        public void run() {
+            MediaPlayer player = musicPlayer;
+            if (player == null || loopEndMs <= 0) {
+                return;
+            }
+            try {
+                int at = player.getCurrentPosition();
+                if (at >= loopEndMs - 5) {
+                    if (android.os.Build.VERSION.SDK_INT >= 26) {
+                        player.seekTo(loopStartMs, MediaPlayer.SEEK_CLOSEST);
+                    } else {
+                        player.seekTo(loopStartMs);
+                    }
+                }
+                // check often near the end, rarely before it
+                loopHandler.postDelayed(this, Math.max(5, Math.min(250, loopEndMs - at - 20)));
+            } catch (IllegalStateException e) {
+                // released meanwhile
+            }
+        }
+    };
+
+    private void readLoopPoints(File music) {
+        loopStartMs = loopEndMs = 0;
+        String name = music.getName();
+        int dot = name.lastIndexOf('.');
+        File loop = new File(music.getParentFile(), (dot > 0 ? name.substring(0, dot) : name) + ".loop");
+        if (!loop.isFile()) {
+            return;
+        }
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.FileReader(loop))) {
+            String[] parts = reader.readLine().trim().split("\\s+");
+            double start = Double.parseDouble(parts[0]);
+            double end = parts.length > 1 ? Double.parseDouble(parts[1]) : 0;
+            if (end > start) {
+                loopStartMs = (int) Math.round(start * 1000);
+                loopEndMs = (int) Math.round(end * 1000);
+            }
+        } catch (IOException | RuntimeException e) {
+            loopStartMs = loopEndMs = 0;
+        }
+    }
+
     private void playMusic(File file) {
+        loopHandler.removeCallbacks(loopCheck);
         if (musicPlayer != null) {
             musicPlayer.release();
             musicPlayer = null;
@@ -1763,11 +1813,15 @@ public class ReaderActivity extends AppCompatActivity implements Vn3dEngine.Vn3d
         try {
             musicPlayer = new MediaPlayer();
             musicPlayer.setDataSource(file.getAbsolutePath());
-            musicPlayer.setLooping(true);
+            readLoopPoints(file);
+            musicPlayer.setLooping(true);   // without loop points (or past them): the whole file
             musicPlayer.prepare();
             float musicVol = Prefs.getMusicVolumePercent(this) / 100f;
             musicPlayer.setVolume(musicVol, musicVol);
             musicPlayer.start();
+            if (loopEndMs > 0) {
+                loopHandler.post(loopCheck);
+            }
         } catch (IOException | RuntimeException e) {
             musicPlayer = null;
             Toast.makeText(this, getString(R.string.sound_play_failed, file.getName()), Toast.LENGTH_SHORT).show();
