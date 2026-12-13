@@ -7,7 +7,7 @@
 #include <sys/stat.h>
 #include <time.h>
 
-#define MAX_GLOBALS 1024   /* Tsukihime keeps ~310 (endings, scenes seen) */
+#define MAX_GLOBALS 2048   /* as 3DVN (GS_MAX_VARS); Tsukihime keeps ~310 (endings, scenes seen) */
 
 struct Vn3d {
 	char game_dir[512], saves_dir[512], name[128];

@@ -8,12 +8,14 @@
 
 #include <stddef.h>
 
-#define GS_MAX_VARS 1024   /* big VNDS conversions (Kanon) need several hundred */
+#define GS_MAX_VARS 2048   /* big VNDS conversions (Kanon) need several hundred; STEINS;GATE's
+                              phone (its inbox and reply mails) over a thousand */
 #define GS_MAX_CALLS 32
 #define GS_MAX_CHOICES 8
 #define GS_NAME_LEN 32
 #define GS_STR_LEN 256
 #define GS_TEXT_LEN 512
+#define GS_PHONE_MAX_MAILS 99   /* the inbox keeps the newest; older mails make room */
 
 typedef enum {
 	GS_EV_END,
@@ -32,7 +34,13 @@ typedef enum {
 	GS_EV_PAGE, /* clear the accumulated NVL page without waiting */
 	GS_EV_EFFECT, /* asset = "shake" or "flash"; seconds = duration; pos = "white"/"black" for flash; choice_count unused; text = amplitude in pixels */
 	GS_EV_SCRIPT, /* asset = script file to switch to; the VM is already reset to its start */
-	GS_EV_GALLERY /* open gallery viewer; B returns to script */
+	GS_EV_GALLERY, /* open gallery viewer; B returns to script */
+	GS_EV_PHONE /* the phone: asset = "mail" (a mail arrived, already in the inbox; name = sender,
+	               text = subject; does not wait), "call" (an incoming call: name = caller, text =
+	               the variable to set, seconds = ring time, 0 = until answered), "dmail" (send a
+	               D-mail: text = the variable to set, choices = the messages), "open" (the
+	               player looks at the phone until they close it), "up" / "down" (shown
+	               without input / put away; does not wait) */
 } GsEventType;
 
 typedef struct {
@@ -88,6 +96,14 @@ void gs_state_init(const GsProgram *program, GsState *state);
 int gs_variable_truthy(const GsState *state, const char *name);
 /* Sets a number variable (creating it); returns 0 when the variable table is full. */
 int gs_variable_set_number(GsState *state, const char *name, long number);
+/* A new place in the phone's inbox for one more mail: its number k (1.._phn, _phn raised by
+   one); when the inbox is full the oldest mail goes and the others move down a place. 0 if
+   the variables ran out. The caller fills _ph<k>f/s/b/v/r/a/w. */
+int gs_phone_new_mail(GsState *state);
+/* Sets a text variable (creating it); returns 0 when the variable table is full. */
+int gs_variable_set_text(GsState *state, const char *name, const char *text);
+/* Number value of a variable (0 when unset; a text variable's value is 0). */
+long gs_variable_number(const GsState *state, const char *name);
 /* Text of a string variable, or NULL when it is unset or numeric. */
 const char *gs_variable_text(const GsState *state, const char *name);
 
@@ -102,6 +118,15 @@ int gs_state_valid(const GsProgram *program, const GsState *state);
    case, {variables} and [i] markup), the one nearest `near_pc` if it occurs more than
    once; -1 if none. Used to continue a save in a changed version of a script. */
 int gs_find_say(const GsProgram *program, const char *text, int near_pc);
+/* The dialogue text of instruction pc (NULL if it is not dialogue) and, when key is given,
+   its key as gs_find_say compares them. Number of instructions. A text's key. */
+const char *gs_say_text(const GsProgram *program, int pc, char *key, size_t key_size);
+int gs_code_count(const GsProgram *program);
+/* Instruction pc's kind (GS_CODE_*; -1 if pc is out of range) and, when line is given, the
+   line of its source file (1-based; of the included file for an included instruction). */
+enum { GS_CODE_OTHER, GS_CODE_SAY, GS_CODE_CALL, GS_CODE_PAGE };
+int gs_code_info(const GsProgram *program, int pc, int *line);
+void gs_text_key(const char *text, char *key, size_t key_size);
 
 /* Advances a background fade and returns the elapsed time after it finished. */
 float gs_bg_fade_advance(float *elapsed, float duration, float seconds);
